@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SQL Translator</title>
+<meta name="description" content="Two-way natural-language ⇄ SQL translator that runs entirely in your browser." />
+<style>
+  :root {
+    --bg: #0f1420;
+    --panel: #171d2b;
+    --panel-2: #1e2636;
+    --border: #2a3346;
+    --text: #e6ebf5;
+    --muted: #8b97ad;
+    --accent: #5b8cff;
+    --accent-2: #38d39f;
+    --danger: #ff6b6b;
+    --code-bg: #0b0f18;
+    --shadow: 0 8px 30px rgba(0,0,0,0.35);
+    --radius: 14px;
+  }
+  :root[data-theme="light"] {
+    --bg: #f4f6fb;
+    --panel: #ffffff;
+    --panel-2: #f0f3fa;
+    --border: #dce2ee;
+    --text: #1a2232;
+    --muted: #5c6780;
+    --accent: #2f6bff;
+    --accent-2: #16a97a;
+    --danger: #d64545;
+    --code-bg: #0f1420;
+    --shadow: 0 8px 30px rgba(20,30,60,0.10);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 24px 16px 64px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 18px;
+  }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.2px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0; }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+
+  button, select, input, textarea {
+    font-family: inherit; font-size: 14px; color: var(--text);
+  }
+  .btn {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    padding: 9px 14px; border-radius: 10px; cursor: pointer; transition: 0.15s;
+    display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.primary:disabled { opacity: 0.55; cursor: not-allowed; filter: none; }
+  .btn.ghost { background: transparent; }
+  .icon-btn { padding: 8px 10px; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 18px; margin-bottom: 16px;
+  }
+
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > * { flex: 1; min-width: 180px; }
+
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+  input[type="text"], input[type="password"], select, textarea {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px; outline: none; transition: 0.15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 90px; font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: 13.5px; }
+
+  .tabs { display: inline-flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 4px; gap: 4px; }
+  .tab { padding: 9px 16px; border-radius: 9px; cursor: pointer; color: var(--muted); font-weight: 600; font-size: 14px; border: none; background: transparent; transition: 0.15s; }
+  .tab.active { background: var(--accent); color: #fff; }
+
+  .out-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  pre.code {
+    background: var(--code-bg); color: #e6ebf5; border-radius: 12px; padding: 16px;
+    overflow-x: auto; margin: 0; font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+    font-size: 13.5px; line-height: 1.55; border: 1px solid var(--border); white-space: pre-wrap; word-break: break-word;
+  }
+  .explanation { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .explanation h1, .explanation h2, .explanation h3 { font-size: 15px; margin: 12px 0 6px; }
+  .explanation p { margin: 8px 0; }
+  .explanation code { background: var(--code-bg); color: #e6ebf5; padding: 2px 6px; border-radius: 5px; font-size: 12.5px; }
+  .explanation pre { background: var(--code-bg); color: #e6ebf5; padding: 12px; border-radius: 10px; overflow-x: auto; }
+  .explanation ul, .explanation ol { margin: 8px 0; padding-left: 22px; }
+
+  .muted { color: var(--muted); }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .hidden { display: none !important; }
+  .status { font-size: 13px; padding: 10px 12px; border-radius: 10px; margin-top: 12px; }
+  .status.err { background: rgba(255,107,107,0.12); border: 1px solid var(--danger); color: var(--danger); }
+  .status.ok { background: rgba(56,211,159,0.12); border: 1px solid var(--accent-2); color: var(--accent-2); }
+  .spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,0.35); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; }
+
+  table.result { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; }
+  table.result th, table.result td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+  table.result th { background: var(--panel-2); position: sticky; top: 0; }
+  .table-scroll { max-height: 340px; overflow: auto; border-radius: 10px; border: 1px solid var(--border); }
+
+  .flex-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  footer { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 28px; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">S⇄Q</div>
+      <div>
+        <h1>SQL Translator</h1>
+        <p class="sub">Natural language ⇄ SQL, fully in your browser</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="pill" id="enginePill">no engine</span>
+      <button class="btn icon-btn ghost" id="themeBtn" title="Toggle theme">🌗</button>
+      <button class="btn icon-btn ghost" id="settingsBtn" title="Settings">⚙︎</button>
+    </div>
+  </header>
+
+  <!-- Settings -->
+  <div class="card" id="settingsCard">
+    <div class="flex-between" style="margin-bottom:14px;">
+      <strong>Model settings</strong>
+      <span class="hint">Your API key is stored only in this browser (localStorage) and sent directly to the provider.</span>
+    </div>
+    <div class="row">
+      <div style="flex:0 0 240px;">
+        <label for="provider">Provider</label>
+        <select id="provider">
+          <optgroup label="Free (no cost)">
+            <option value="openrouter">OpenRouter — free models 🆓</option>
+            <option value="groq">Groq — free tier 🆓</option>
+            <option value="gemini">Google Gemini — free tier 🆓</option>
+          </optgroup>
+          <optgroup label="Paid">
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="openai">OpenAI</option>
+          </optgroup>
+        </select>
+      </div>
+      <div>
+        <label for="model">Model</label>
+        <input type="text" id="model" placeholder="model id" />
+        <div class="hint" id="modelHint"></div>
+      </div>
+    </div>
+    <div style="margin-top:12px;">
+      <label for="apiKey">API key</label>
+      <input type="password" id="apiKey" placeholder="paste your key…" autocomplete="off" />
+      <div class="hint" id="keyLink"></div>
+    </div>
+    <div style="margin-top:12px;" class="flex-between">
+      <button class="btn primary" id="saveKey">Save settings</button>
+      <span id="settingsStatus" class="hint"></span>
+    </div>
+  </div>
+
+  <!-- Schema / database -->
+  <div class="card">
+    <div class="flex-between" style="margin-bottom:12px;">
+      <strong>Database <span class="muted" style="font-weight:400;">— in-browser PostgreSQL (PGlite)</span></strong>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <select id="sampleSelect" style="width:auto;"></select>
+        <button class="btn" id="loadDatasetBtn">Load dataset ▶</button>
+        <label class="btn ghost" for="dbFile" style="margin:0;">Load .sql file</label>
+        <input type="file" id="dbFile" accept=".sql,.txt" class="hidden" />
+      </div>
+    </div>
+    <textarea id="schema" placeholder="Loading a dataset fills the schema here automatically. You can also paste CREATE TABLE statements to give the AI context."></textarea>
+    <div class="hint" id="dbStatus">Pick a sample dataset and click <b>Load dataset ▶</b> to spin up a real Postgres database in your browser — then you can Run ▶ generated queries against it.</div>
+  </div>
+
+  <!-- Mode tabs -->
+  <div style="text-align:center; margin-bottom:16px;">
+    <div class="tabs" role="tablist">
+      <button class="tab active" id="tabNL2SQL">Text → SQL</button>
+      <button class="tab" id="tabSQL2NL">SQL → Text</button>
+    </div>
+  </div>
+
+  <!-- NL -> SQL -->
+  <div id="panelNL2SQL">
+    <div class="card">
+      <label for="nlInput">Ask a question in plain English</label>
+      <textarea id="nlInput" placeholder="e.g. Show the top 5 customers by total order value in 2024"></textarea>
+      <div class="flex-between" style="margin-top:12px;">
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <label style="display:flex; align-items:center; gap:8px; text-transform:none; letter-spacing:0; margin:0; font-weight:600; color:var(--muted);">
+            Engine
+            <select id="engineNL2SQL" style="width:auto;">
+              <option value="offline">Offline · patterns (no key) 🆓</option>
+              <option value="llm">LLM (any question)</option>
+            </select>
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; text-transform:none; letter-spacing:0; margin:0; font-weight:400; color:var(--text);">
+            <input type="checkbox" id="dialect2sql" style="width:auto;" checked /> Comment (LLM)
+          </label>
+        </div>
+        <button class="btn primary" id="genSqlBtn">Generate SQL</button>
+      </div>
+      <div id="nl2sqlStatus"></div>
+    </div>
+    <div class="card hidden" id="sqlOutCard">
+      <div class="out-head">
+        <strong>Generated SQL</strong>
+        <div style="display:flex; gap:8px;">
+          <button class="btn ghost" id="copySql">Copy</button>
+          <button class="btn ghost" id="runSql" title="Runs against the in-browser Postgres (load a dataset first)">Run ▶</button>
+        </div>
+      </div>
+      <pre class="code" id="sqlOut"></pre>
+      <div id="runResult"></div>
+    </div>
+  </div>
+
+  <!-- SQL -> NL -->
+  <div id="panelSQL2NL" class="hidden">
+    <div class="card">
+      <label for="sqlInput">Paste a SQL query to explain</label>
+      <textarea id="sqlInput" placeholder="SELECT c.name, SUM(o.total) AS spend&#10;FROM customers c JOIN orders o ON o.customer_id = c.id&#10;GROUP BY c.name ORDER BY spend DESC LIMIT 5;"></textarea>
+      <div class="flex-between" style="margin-top:12px;">
+        <label style="display:flex; align-items:center; gap:8px; text-transform:none; letter-spacing:0; margin:0; font-weight:600; color:var(--muted);">
+          Engine
+          <select id="engineSQL2NL" style="width:auto;">
+            <option value="offline">Offline · parser (no key) 🆓</option>
+            <option value="llm">LLM (fluent summary)</option>
+          </select>
+        </label>
+        <button class="btn primary" id="explainBtn">Explain SQL</button>
+      </div>
+      <div id="sql2nlStatus"></div>
+    </div>
+    <div class="card hidden" id="explainOutCard">
+      <div class="out-head">
+        <strong>Explanation</strong>
+        <button class="btn ghost" id="copyExplain">Copy</button>
+      </div>
+      <div class="explanation" id="explainOut"></div>
+    </div>
+  </div>
+
+  <footer>
+    Runs 100% client-side · no server · keys never leave your browser ·
+    <a href="https://github.com/" id="repoLink" target="_blank" rel="noopener">source</a>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/node-sql-parser@5.4.0/umd/postgresql.umd.js"></script>
+<script src="samples.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  };
+
+  const DEFAULT_MODELS = {
+    openrouter: "deepseek/deepseek-r1:free",
+    groq: "llama-3.3-70b-versatile",
+    gemini: "gemini-2.0-flash",
+    anthropic: "claude-sonnet-4-5",
+    openai: "gpt-4o",
+  };
+  const MODEL_HINTS = {
+    openrouter: "Free models end in :free — e.g. deepseek/deepseek-r1:free, meta-llama/llama-3.3-70b-instruct:free, google/gemini-2.0-flash-exp:free",
+    groq: "Free & fast — e.g. llama-3.3-70b-versatile, llama-3.1-8b-instant, deepseek-r1-distill-llama-70b",
+    gemini: "Free tier — e.g. gemini-2.0-flash, gemini-1.5-flash",
+    anthropic: "e.g. claude-opus-4-8, claude-sonnet-4-5, claude-haiku-4-5",
+    openai: "e.g. gpt-4o, gpt-4o-mini, o3-mini",
+  };
+  // OpenAI-compatible endpoints share one code path
+  const OPENAI_COMPAT = {
+    openai:     { url: "https://api.openai.com/v1/chat/completions" },
+    openrouter: { url: "https://openrouter.ai/api/v1/chat/completions" },
+    groq:       { url: "https://api.groq.com/openai/v1/chat/completions" },
+  };
+  const KEY_LINKS = {
+    openrouter: '🆓 Get a free key at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> — then pick any model ending in <code>:free</code>.',
+    groq:       '🆓 Get a free key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> — generous free tier, very fast.',
+    gemini:     '🆓 Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> — free tier included.',
+    anthropic:  'Paid key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.',
+    openai:     'Paid key from <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com</a>.',
+  };
+
+  // ---------- Settings ----------
+  const providerSel = $("provider"), modelInput = $("model"), keyInput = $("apiKey");
+  function loadSettings() {
+    const p = store.get("stx_provider", "openrouter");
+    providerSel.value = p;
+    modelInput.value = store.get("stx_model_" + p, DEFAULT_MODELS[p]);
+    keyInput.value = store.get("stx_key_" + p, "");
+    $("modelHint").textContent = MODEL_HINTS[p];
+    $("keyLink").innerHTML = KEY_LINKS[p] || "";
+    updateEnginePill();
+  }
+  function updateEnginePill() {
+    const p = providerSel.value;
+    const hasKey = !!store.get("stx_key_" + p, "");
+    $("enginePill").textContent = hasKey ? (p + " · ready") : (p + " · no key");
+    $("enginePill").style.color = hasKey ? "var(--accent-2)" : "var(--muted)";
+  }
+  providerSel.addEventListener("change", () => {
+    const p = providerSel.value;
+    modelInput.value = store.get("stx_model_" + p, DEFAULT_MODELS[p]);
+    keyInput.value = store.get("stx_key_" + p, "");
+    $("modelHint").textContent = MODEL_HINTS[p];
+    $("keyLink").innerHTML = KEY_LINKS[p] || "";
+    updateEnginePill();
+  });
+  $("saveKey").addEventListener("click", () => {
+    const p = providerSel.value;
+    store.set("stx_provider", p);
+    store.set("stx_model_" + p, modelInput.value.trim() || DEFAULT_MODELS[p]);
+    store.set("stx_key_" + p, keyInput.value.trim());
+    $("settingsStatus").textContent = "Saved ✓";
+    setTimeout(() => ($("settingsStatus").textContent = ""), 2000);
+    updateEnginePill();
+  });
+  $("settingsBtn").addEventListener("click", () => {
+    $("settingsCard").scrollIntoView({ behavior: "smooth" });
+  });
+
+  // ---------- Theme ----------
+  (function initTheme() {
+    const saved = store.get("stx_theme", "dark");
+    document.documentElement.setAttribute("data-theme", saved);
+  })();
+  $("themeBtn").addEventListener("click", () => {
+    const cur = document.documentElement.getAttribute("data-theme");
+    const next = cur === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    store.set("stx_theme", next);
+  });
+
+  // ---------- Tabs ----------
+  function setMode(mode) {
+    const isNL = mode === "nl2sql";
+    $("tabNL2SQL").classList.toggle("active", isNL);
+    $("tabSQL2NL").classList.toggle("active", !isNL);
+    $("panelNL2SQL").classList.toggle("hidden", !isNL);
+    $("panelSQL2NL").classList.toggle("hidden", isNL);
+  }
+  $("tabNL2SQL").addEventListener("click", () => setMode("nl2sql"));
+  $("tabSQL2NL").addEventListener("click", () => setMode("sql2nl"));
+
+  // ---------- LLM call ----------
+  async function callLLM(system, user) {
+    const p = providerSel.value;
+    const model = (modelInput.value.trim() || DEFAULT_MODELS[p]);
+    const key = store.get("stx_key_" + p, "");
+    if (!key) throw new Error("No API key saved. Open settings (⚙︎) and add your " + p + " key.");
+
+    if (p === "anthropic") {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": key,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true",
+        },
+        body: JSON.stringify({
+          model, max_tokens: 1500, system,
+          messages: [{ role: "user", content: user }],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || ("HTTP " + res.status));
+      return data.content.map((b) => b.text || "").join("").trim();
+    }
+
+    if (OPENAI_COMPAT[p]) {
+      const headers = { "content-type": "application/json", "authorization": "Bearer " + key };
+      if (p === "openrouter") { headers["HTTP-Referer"] = location.origin; headers["X-Title"] = "SQL Translator"; }
+      const res = await fetch(OPENAI_COMPAT[p].url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "system", content: system }, { role: "user", content: user }],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || ("HTTP " + res.status));
+      return (data.choices?.[0]?.message?.content || "").trim();
+    }
+
+    if (p === "gemini") {
+      const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+        encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key);
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text: user }] }],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || ("HTTP " + res.status));
+      return (data.candidates?.[0]?.content?.parts?.map((x) => x.text).join("") || "").trim();
+    }
+    throw new Error("Unknown provider");
+  }
+
+  function stripThink(text) {
+    // remove <think>…</think> reasoning blocks emitted by some free reasoning models
+    return text.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/^[\s\S]*?<\/think>/i, "").trim();
+  }
+  function stripFence(text) {
+    const t = stripThink(text);
+    const m = t.match(/```(?:sql)?\s*([\s\S]*?)```/i);
+    return (m ? m[1] : t).trim();
+  }
+  function setStatus(el, msg, kind) {
+    el.innerHTML = msg ? `<div class="status ${kind || ""}">${msg}</div>` : "";
+  }
+  function loadingBtn(btn, on, label) {
+    btn.disabled = on;
+    btn.innerHTML = on ? `<span class="spinner"></span> ${label || "Working…"}` : btn.dataset.label;
+  }
+
+  // ========== OFFLINE ENGINE (no LLM, no key) ==========
+
+  // ---- SQL -> Text (AST walk via node-sql-parser) ----
+  function getParser() {
+    const NS = window.NodeSQLParser;
+    if (!NS || !NS.Parser) throw new Error("SQL parser not loaded (check your connection).");
+    return new NS.Parser();
+  }
+  const OP_WORDS = { "=":"is", "!=":"is not", "<>":"is not", ">":"is greater than",
+    "<":"is less than", ">=":"is at least", "<=":"is at most", "LIKE":"matches",
+    "NOT LIKE":"does not match", "IN":"is one of", "NOT IN":"is not one of", "IS":"is", "IS NOT":"is not" };
+
+  function litText(e) {
+    if (!e) return "?";
+    switch (e.type) {
+      case "single_quote_string": case "string": case "double_quote_string": return `'${e.value}'`;
+      case "number": return String(e.value);
+      case "bool": return String(e.value);
+      case "null": return "NULL";
+      case "column_ref": return e.table ? `${e.table}.${e.column}` : `${e.column}`;
+      case "star": return "all columns";
+      case "expr_list": return "(" + (e.value || []).map(litText).join(", ") + ")";
+      case "aggr_func": return aggrText(e);
+      case "function": return `${(e.name && e.name.name ? e.name.name.map(n=>n.value).join(".") : e.name)}(${e.args ? litText(e.args) : ""})`;
+      case "binary_expr": return condText(e);
+      default: return e.value !== undefined ? String(e.value) : (e.column || "expression");
+    }
+  }
+  function aggrText(e) {
+    const n = (e.name || "").toUpperCase();
+    const arg = e.args && e.args.expr ? e.args.expr : null;
+    const on = arg ? (arg.type === "star" ? "rows" : litText(arg)) : "rows";
+    const map = { SUM:"the sum of", AVG:"the average of", MIN:"the minimum of", MAX:"the maximum of", COUNT:"the count of" };
+    return (map[n] || (n.toLowerCase() + " of")) + " " + on;
+  }
+  function condText(e) {
+    if (!e) return "";
+    if (e.type === "binary_expr") {
+      const op = (e.operator || "").toUpperCase();
+      if (op === "AND" || op === "OR") return condText(e.left) + " " + op.toLowerCase() + " " + condText(e.right);
+      if (op === "BETWEEN") return `${litText(e.left)} is between ${litText(e.right.value ? e.right.value[0] : e.right)} and ${litText(e.right.value ? e.right.value[1] : e.right)}`;
+      const word = OP_WORDS[op] || op.toLowerCase();
+      return `${litText(e.left)} ${word} ${litText(e.right)}`;
+    }
+    if (e.type === "unary_expr") return `${(e.operator||"").toLowerCase()} ${litText(e.expr)}`;
+    return litText(e);
+  }
+  function columnPhrase(c) {
+    let base = litText(c.expr);
+    if (c.as) base += ` (as \`${c.as}\`)`;
+    return base;
+  }
+  function fromPhrase(from) {
+    if (!from || !from.length) return "";
+    const parts = [];
+    from.forEach((t, i) => {
+      const name = t.expr ? "a subquery" : `\`${t.table}\`` + (t.as ? ` (${t.as})` : "");
+      if (i === 0) parts.push(`from ${name}`);
+      else {
+        const jt = (t.join || "JOIN").replace(/ ?JOIN/i, "").trim().toLowerCase();
+        const kind = jt ? `${jt}-joined` : "joined";
+        parts.push(`${kind} with ${name}` + (t.on ? ` where ${condText(t.on)}` : ""));
+      }
+    });
+    return parts.join(", ");
+  }
+  function explainSelect(a) {
+    const cols = a.columns === "*" || (a.columns && a.columns[0] && a.columns[0].expr && a.columns[0].expr.type === "star")
+      ? "all columns"
+      : a.columns.map(columnPhrase).join(", ");
+    const steps = [];
+    let summary = `Returns ${cols}`;
+    if (a.from) summary += " " + fromPhrase(a.from);
+    summary += ".";
+
+    steps.push(`**Selects:** ${cols}`);
+    if (a.from) steps.push(`**From:** ${fromPhrase(a.from)}`);
+    if (a.where) steps.push(`**Filters (WHERE):** keeps rows where ${condText(a.where)}`);
+    if (a.groupby && a.groupby.columns) steps.push(`**Groups by:** ${a.groupby.columns.map(litText).join(", ")}`);
+    if (a.having) steps.push(`**Group filter (HAVING):** ${condText(a.having)}`);
+    if (a.orderby) steps.push(`**Sorted by:** ${a.orderby.map(o => litText(o.expr) + " " + (o.type === "DESC" ? "descending" : "ascending")).join(", ")}`);
+    if (a.limit && a.limit.value && a.limit.value.length) steps.push(`**Limit:** first ${a.limit.value.map(v=>v.value).join(", ")} row(s)`);
+    if (a.distinct) steps.unshift("**Distinct:** duplicate rows removed");
+
+    return `**Summary.** ${summary}\n\n` + steps.map(s => "- " + s).join("\n");
+  }
+  function explainStatement(a) {
+    switch (a.type) {
+      case "select": return explainSelect(a);
+      case "insert": {
+        const tbl = a.table && a.table[0] ? a.table[0].table : "a table";
+        return `**Summary.** Inserts new row(s) into \`${tbl}\`.\n\n- **Columns:** ${(a.columns||[]).join(", ") || "(all)"}\n- **Values:** ${(a.values ? a.values.length : 0)} row(s)`;
+      }
+      case "update": {
+        const tbl = a.table && a.table[0] ? a.table[0].table : "a table";
+        const sets = (a.set||[]).map(s => `${s.column} = ${litText(s.value)}`).join(", ");
+        return `**Summary.** Updates rows in \`${tbl}\`.\n\n- **Sets:** ${sets}` + (a.where ? `\n- **Where:** ${condText(a.where)}` : "\n- **Where:** (all rows — no filter!)");
+      }
+      case "delete": {
+        const tbl = a.from && a.from[0] ? a.from[0].table : "a table";
+        return `**Summary.** Deletes rows from \`${tbl}\`.\n\n` + (a.where ? `- **Where:** ${condText(a.where)}` : "- **Where:** (all rows — no filter!)");
+      }
+      default: return `**Summary.** A \`${a.type}\` statement (offline explainer covers SELECT/INSERT/UPDATE/DELETE best — switch to the LLM engine for full detail).`;
+    }
+  }
+  function explainSqlOffline(sql) {
+    const p = getParser();
+    let ast = p.astify(sql, { database: "postgresql" });
+    if (Array.isArray(ast)) return ast.map(explainStatement).join("\n\n---\n\n");
+    return explainStatement(ast);
+  }
+
+  // ---- Text -> SQL (pattern rules) ----
+  function schemaTables() {
+    const s = $("schema").value;
+    const names = [];
+    const re = /create\s+table\s+(?:if\s+not\s+exists\s+)?["`\[]?([a-zA-Z_][\w]*)["`\]]?/gi;
+    let m; while ((m = re.exec(s))) names.push(m[1]);
+    return names;
+  }
+  function resolveTable(word) {
+    if (!word) return null;
+    const tables = schemaTables();
+    if (!tables.length) return word.replace(/[^\w]/g, "");
+    const w = word.toLowerCase().replace(/[^\w]/g, "");
+    let hit = tables.find(t => t.toLowerCase() === w);
+    if (hit) return hit;
+    hit = tables.find(t => t.toLowerCase() === w + "s" || t.toLowerCase() + "s" === w); // naive plural
+    return hit || tables.find(t => t.toLowerCase().includes(w)) || word.replace(/[^\w]/g, "");
+  }
+  // returns {sql, note} or null if no pattern matched
+  function textToSqlOffline(text) {
+    // match against original-case string (with /i) so string literals keep their case
+    const q = text.trim().replace(/\?+$/, "").replace(/\s+/g, " ");
+    let m;
+
+    // top N <table> by <col>
+    if ((m = q.match(/^(?:show|list|get|find)?\s*top\s+(\d+)\s+(\w+)\s+by\s+([\w.]+)/i))) {
+      const n = m[1], tbl = resolveTable(m[2]), col = m[3];
+      return { sql: `SELECT * FROM ${tbl} ORDER BY ${col} DESC LIMIT ${n};`, note: "matched: top N by column" };
+    }
+    // count of / how many <table>  [where ...]
+    if ((m = q.match(/^(?:how many|count(?:\s+of)?|number of)\s+(\w+)(?:\s+where\s+(.+))?$/i))) {
+      const tbl = resolveTable(m[1]);
+      const where = m[2] ? " WHERE " + naiveWhere(m[2]) : "";
+      return { sql: `SELECT COUNT(*) AS count FROM ${tbl}${where};`, note: "matched: count" };
+    }
+    // average/sum/min/max <col> [of/in/from] <table> [by <col>]
+    if ((m = q.match(/^(?:the\s+)?(average|avg|sum|min|minimum|max|maximum|total)\s+(?:of\s+)?([\w.]+)\s+(?:of|in|from|per)\s+(\w+)(?:\s+by\s+([\w.]+))?$/i))) {
+      const fnMap = { average:"AVG", avg:"AVG", sum:"SUM", total:"SUM", min:"MIN", minimum:"MIN", max:"MAX", maximum:"MAX" };
+      const fn = fnMap[m[1].toLowerCase()], col = m[2], tbl = resolveTable(m[3]), by = m[4];
+      const sel = by ? `${by}, ${fn}(${col})` : `${fn}(${col})`;
+      const grp = by ? ` GROUP BY ${by}` : "";
+      return { sql: `SELECT ${sel} FROM ${tbl}${grp};`, note: "matched: aggregate" };
+    }
+    // all/list/show/select <table> [where ...]
+    if ((m = q.match(/^(?:show|list|get|display|select|all)\s+(?:all\s+|the\s+)?(\w+)(?:\s+where\s+(.+))?$/i))) {
+      const tbl = resolveTable(m[1]);
+      const where = m[2] ? " WHERE " + naiveWhere(m[2]) : "";
+      return { sql: `SELECT * FROM ${tbl}${where};`, note: "matched: select all" };
+    }
+    return null;
+  }
+  function naiveWhere(s) {
+    // "status is paid", "total > 100", "country = US"
+    let t = s.trim();
+    t = t.replace(/\s+is not\s+/i, " != ").replace(/\s+is\s+/i, " = ")
+         .replace(/\s+equals?\s+/i, " = ")
+         .replace(/\s+greater than\s+/i, " > ").replace(/\s+less than\s+/i, " < ")
+         .replace(/\s+at least\s+/i, " >= ").replace(/\s+at most\s+/i, " <= ");
+    // quote non-numeric, unquoted RHS (preserving its case)
+    t = t.replace(/([<>=!]+)\s*(?!['"\d])([A-Za-z][\w]*)\s*$/, (mm, op, val) => `${op} '${val}'`);
+    return t;
+  }
+
+  // ---------- NL -> SQL ----------
+  const genBtn = $("genSqlBtn"); genBtn.dataset.label = genBtn.textContent;
+  genBtn.addEventListener("click", async () => {
+    const q = $("nlInput").value.trim();
+    if (!q) { setStatus($("nl2sqlStatus"), "Type a question first.", "err"); return; }
+    const schema = $("schema").value.trim();
+    setStatus($("nl2sqlStatus"), "", "");
+
+    // Offline pattern engine
+    if ($("engineNL2SQL").value === "offline") {
+      const r = textToSqlOffline(q);
+      if (!r) {
+        setStatus($("nl2sqlStatus"),
+          "The offline pattern engine didn't recognize that phrasing. Try patterns like " +
+          "<code>count of orders</code>, <code>average total of orders by status</code>, " +
+          "<code>top 5 customers by spend</code>, <code>list customers where country = US</code> — " +
+          "or switch Engine to <b>LLM</b> for free-form questions.", "err");
+        return;
+      }
+      $("sqlOut").textContent = r.sql;
+      $("sqlOutCard").classList.remove("hidden");
+      $("runResult").innerHTML = "";
+      setStatus($("nl2sqlStatus"), "Generated offline (" + r.note + "). No LLM used — verify it fits your schema.", "ok");
+      $("sqlOutCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return;
+    }
+
+    // LLM engine
+    const wantComments = $("dialect2sql").checked;
+    const sys = "You are an expert SQL engineer. Convert the user's natural-language request into a single, correct SQL query. " +
+      "Use only tables/columns from the provided schema when one is given. " +
+      (wantComments ? "Include brief inline comments explaining non-obvious parts. " : "Do not include comments. ") +
+      "Respond with ONLY the SQL in a ```sql code block, nothing else.";
+    const usr = (schema ? "Schema:\n" + schema + "\n\n" : "") + "Request: " + q;
+    loadingBtn(genBtn, true, "Generating…");
+    try {
+      const out = await callLLM(sys, usr);
+      $("sqlOut").textContent = stripFence(out);
+      $("sqlOutCard").classList.remove("hidden");
+      $("runResult").innerHTML = "";
+      $("sqlOutCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (e) {
+      setStatus($("nl2sqlStatus"), esc(e.message), "err");
+    } finally {
+      loadingBtn(genBtn, false);
+    }
+  });
+  $("copySql").addEventListener("click", () => copy($("sqlOut").textContent, $("copySql")));
+
+  // ---------- SQL -> NL ----------
+  const explainBtn = $("explainBtn"); explainBtn.dataset.label = explainBtn.textContent;
+  explainBtn.addEventListener("click", async () => {
+    const sql = $("sqlInput").value.trim();
+    if (!sql) { setStatus($("sql2nlStatus"), "Paste a SQL query first.", "err"); return; }
+    const schema = $("schema").value.trim();
+    setStatus($("sql2nlStatus"), "", "");
+
+    // Offline parser engine
+    if ($("engineSQL2NL").value === "offline") {
+      try {
+        const md = explainSqlOffline(sql);
+        $("explainOut").innerHTML = miniMarkdown(md);
+        $("explainOutCard").classList.remove("hidden");
+        setStatus($("sql2nlStatus"), "Explained offline via SQL parser. No LLM used.", "ok");
+        $("explainOutCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch (e) {
+        setStatus($("sql2nlStatus"),
+          "Couldn't parse that SQL offline (" + esc(e.message) + "). It may use unsupported syntax — try the <b>LLM</b> engine.", "err");
+      }
+      return;
+    }
+
+    const sys = "You are a patient database teacher. Explain the given SQL query in clear, plain English. " +
+      "Start with a one-sentence summary of what it returns, then a short step-by-step breakdown (clauses, joins, filters, aggregations). " +
+      "Use simple Markdown. Be concise.";
+    const usr = (schema ? "Schema:\n" + schema + "\n\n" : "") + "SQL:\n" + sql;
+    setStatus($("sql2nlStatus"), "", "");
+    loadingBtn(explainBtn, true, "Explaining…");
+    try {
+      const out = await callLLM(sys, usr);
+      $("explainOut").innerHTML = miniMarkdown(stripThink(out));
+      $("explainOutCard").classList.remove("hidden");
+      $("explainOutCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (e) {
+      setStatus($("sql2nlStatus"), esc(e.message), "err");
+    } finally {
+      loadingBtn(explainBtn, false);
+    }
+  });
+  $("copyExplain").addEventListener("click", () => copy($("explainOut").innerText, $("copyExplain")));
+
+  // ---------- PGlite: in-browser PostgreSQL ----------
+  const PGLITE_URL = "https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.2.17/dist/index.js";
+  let db = null;            // active PGlite instance
+  let PGliteCtor = null;    // lazily imported constructor
+
+  async function newDatabase() {
+    if (!PGliteCtor) {
+      const mod = await import(PGLITE_URL);
+      PGliteCtor = mod.PGlite;
+    }
+    // fresh in-memory database each time a dataset/file is loaded
+    return new PGliteCtor();
+  }
+  function extractDDL(sql) {
+    // pull CREATE TABLE … ; blocks to show as schema context
+    const blocks = sql.match(/create\s+table[\s\S]*?;/gi);
+    return blocks ? blocks.join("\n\n") : "";
+  }
+  async function loadSqlIntoDb(sql, label) {
+    $("dbStatus").innerHTML = `Spinning up PostgreSQL in your browser…`;
+    try {
+      db = await newDatabase();
+      await db.exec(sql);
+      const ddl = extractDDL(sql);
+      if (ddl) $("schema").value = ddl;
+      $("dbStatus").innerHTML = `<span style="color:var(--accent-2)">✓ Loaded <b>${esc(label)}</b> into in-browser Postgres. Run ▶ your queries against real data.</span>`;
+    } catch (err) {
+      db = null;
+      $("dbStatus").innerHTML = `<span style="color:var(--danger)">Failed to load: ${esc(err.message)}</span>`;
+    }
+  }
+
+  // populate sample dropdown
+  (function initSamples() {
+    const sel = $("sampleSelect");
+    (window.SAMPLE_DATASETS || []).forEach((d) => {
+      const o = document.createElement("option");
+      o.value = d.id; o.textContent = d.name; sel.appendChild(o);
+    });
+  })();
+
+  $("loadDatasetBtn").addEventListener("click", async () => {
+    const id = $("sampleSelect").value;
+    const d = (window.SAMPLE_DATASETS || []).find((x) => x.id === id);
+    if (!d) { $("dbStatus").textContent = "No sample selected."; return; }
+    const btn = $("loadDatasetBtn"); btn.disabled = true;
+    await loadSqlIntoDb(d.sql, d.name);
+    btn.disabled = false;
+  });
+
+  $("dbFile").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    await loadSqlIntoDb(text, file.name);
+    e.target.value = "";
+  });
+
+  $("runSql").addEventListener("click", async () => {
+    const sql = $("sqlOut").textContent.trim();
+    if (!db) { $("runResult").innerHTML = `<div class="status err">Load a dataset (or a .sql file) first to run queries.</div>`; return; }
+    if (!sql) return;
+    const btn = $("runSql"); const label = btn.textContent; btn.disabled = true; btn.textContent = "Running…";
+    try {
+      const res = await db.query(sql);
+      if (!res.rows || !res.rows.length) {
+        $("runResult").innerHTML = `<div class="status ok">Query ran. ${res.affectedRows != null ? res.affectedRows + " row(s) affected." : "No rows returned."}</div>`;
+      } else {
+        $("runResult").innerHTML = renderRows(res);
+      }
+    } catch (err) {
+      $("runResult").innerHTML = `<div class="status err">${esc(err.message)}</div>`;
+    } finally {
+      btn.disabled = false; btn.textContent = label;
+    }
+  });
+  function renderRows(res) {
+    const cols = res.fields ? res.fields.map((f) => f.name) : Object.keys(res.rows[0]);
+    const head = cols.map((c) => `<th>${esc(c)}</th>`).join("");
+    const rows = res.rows.slice(0, 500).map((row) =>
+      "<tr>" + cols.map((c) => {
+        const v = row[c];
+        return `<td>${esc(v === null || v === undefined ? "NULL" : String(v))}</td>`;
+      }).join("") + "</tr>").join("");
+    const note = res.rows.length > 500 ? `<div class="hint">Showing first 500 of ${res.rows.length} rows.</div>` : "";
+    return `<div class="table-scroll" style="margin-top:12px;"><table class="result"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>${note}`;
+  }
+
+  // ---------- helpers ----------
+  function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+  function copy(text, btn) {
+    navigator.clipboard.writeText(text).then(() => {
+      const old = btn.textContent; btn.textContent = "Copied ✓";
+      setTimeout(() => (btn.textContent = old), 1500);
+    });
+  }
+  function miniMarkdown(md) {
+    let h = esc(md);
+    h = h.replace(/```([\s\S]*?)```/g, (_, c) => `<pre>${c}</pre>`);
+    h = h.replace(/`([^`]+)`/g, "<code>$1</code>");
+    h = h.replace(/^### (.*)$/gm, "<h3>$1</h3>").replace(/^## (.*)$/gm, "<h2>$1</h2>").replace(/^# (.*)$/gm, "<h1>$1</h1>");
+    h = h.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    h = h.replace(/^\s*[-*] (.*)$/gm, "<li>$1</li>");
+    h = h.replace(/(<li>[\s\S]*?<\/li>)/g, (m) => "<ul>" + m + "</ul>");
+    h = h.replace(/<\/ul>\s*<ul>/g, "");
+    h = h.split(/\n{2,}/).map((blk) =>
+      /^\s*<(h\d|ul|pre|li)/.test(blk.trim()) ? blk : "<p>" + blk.replace(/\n/g, "<br>") + "</p>").join("");
+    return h;
+  }
+
+  loadSettings();
+  setMode("nl2sql");
+})();
+</script>
+</body>
+</html>
