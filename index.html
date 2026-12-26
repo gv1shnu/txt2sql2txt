@@ -267,8 +267,8 @@
   </div>
 
   <footer>
-    Runs 100% client-side · no server · keys never leave your browser ·
-    <a href="https://github.com/" id="repoLink" target="_blank" rel="noopener">source</a>
+    Runs 100% client-side · no server · keys go only to the provider you pick ·
+    <a href="https://github.com/gv1shnu/txt2sql2txt" id="repoLink" target="_blank" rel="noopener">source</a>
   </footer>
 </div>
 
@@ -284,19 +284,20 @@
     set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
   };
 
+  // Checked against each provider's docs in December 2026. Providers retire models often.
   const DEFAULT_MODELS = {
-    openrouter: "deepseek/deepseek-r1:free",
-    groq: "llama-3.3-70b-versatile",
-    gemini: "gemini-2.0-flash",
-    anthropic: "claude-sonnet-4-5",
-    openai: "gpt-4o",
+    openrouter: "openrouter/free",
+    groq: "openai/gpt-oss-120b",
+    gemini: "gemini-3.6-flash",
+    anthropic: "claude-sonnet-5-6",
+    openai: "gpt-6-luna",
   };
   const MODEL_HINTS = {
-    openrouter: "Free models end in :free — e.g. deepseek/deepseek-r1:free, meta-llama/llama-3.3-70b-instruct:free, google/gemini-2.0-flash-exp:free",
-    groq: "Free & fast — e.g. llama-3.3-70b-versatile, llama-3.1-8b-instant, deepseek-r1-distill-llama-70b",
-    gemini: "Free tier — e.g. gemini-2.0-flash, gemini-1.5-flash",
-    anthropic: "e.g. claude-opus-4-8, claude-sonnet-4-5, claude-haiku-4-5",
-    openai: "e.g. gpt-4o, gpt-4o-mini, o3-mini",
+    openrouter: "openrouter/free picks an available free model for you. Or use any model id ending in :free",
+    groq: "e.g. openai/gpt-oss-120b, openai/gpt-oss-20b",
+    gemini: "e.g. gemini-3.6-flash, gemini-3.5-flash-lite",
+    anthropic: "e.g. claude-sonnet-5-6, claude-haiku-5-5",
+    openai: "e.g. gpt-6-luna",
   };
   // OpenAI-compatible endpoints share one code path
   const OPENAI_COMPAT = {
@@ -305,7 +306,7 @@
     groq:       { url: "https://api.groq.com/openai/v1/chat/completions" },
   };
   const KEY_LINKS = {
-    openrouter: '🆓 Get a free key at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> — then pick any model ending in <code>:free</code>.',
+    openrouter: '🆓 Get a free key at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> — then use <code>openrouter/free</code>.',
     groq:       '🆓 Get a free key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> — generous free tier, very fast.',
     gemini:     '🆓 Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> — free tier included.',
     anthropic:  'Paid key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.',
@@ -462,35 +463,53 @@
     "<":"is less than", ">=":"is at least", "<=":"is at most", "LIKE":"matches",
     "NOT LIKE":"does not match", "IN":"is one of", "NOT IN":"is not one of", "IS":"is", "IS NOT":"is not" };
 
+  // The parser returns names either as plain strings or wrapped in { expr: { value } } / { value }.
+  function nameText(n) {
+    if (n === null || n === undefined) return "";
+    if (typeof n !== "object") return String(n);
+    return nameText(n.expr !== undefined ? n.expr : n.value);
+  }
+  function isStar(e) { return !!e && (e.type === "star" || (e.type === "column_ref" && e.column === "*")); }
+  // Anything without a plain-English phrase (CASE, window functions, casts…) is shown as SQL.
+  function sqlText(e) {
+    return "`" + getParser().exprToSQL(e, { database: "postgresql" }).replace(/"([a-z_][a-z0-9_]*)"/g, "$1") + "`";
+  }
   function litText(e) {
     if (!e) return "?";
+    if (e.ast) return "a subquery";
+    if (isStar(e)) return e.table ? `all columns of ${nameText(e.table)}` : "all columns";
     switch (e.type) {
       case "single_quote_string": case "string": case "double_quote_string": return `'${e.value}'`;
       case "number": return String(e.value);
       case "bool": return String(e.value);
       case "null": return "NULL";
-      case "column_ref": return e.table ? `${e.table}.${e.column}` : `${e.column}`;
-      case "star": return "all columns";
+      case "date": case "timestamp": return `'${e.value}'`;
+      case "column_ref": return (e.table ? nameText(e.table) + "." : "") + nameText(e.column);
       case "expr_list": return "(" + (e.value || []).map(litText).join(", ") + ")";
       case "aggr_func": return aggrText(e);
-      case "function": return `${(e.name && e.name.name ? e.name.name.map(n=>n.value).join(".") : e.name)}(${e.args ? litText(e.args) : ""})`;
-      case "binary_expr": return condText(e);
-      default: return e.value !== undefined ? String(e.value) : (e.column || "expression");
+      case "function": return `${(e.name && e.name.name ? e.name.name.map(nameText).join(".") : e.name)}(${((e.args && e.args.value) || []).map(litText).join(", ")})`;
+      case "binary_expr": case "unary_expr": return condText(e);
+      default: return sqlText(e);
     }
   }
   function aggrText(e) {
     const n = (e.name || "").toUpperCase();
     const arg = e.args && e.args.expr ? e.args.expr : null;
-    const on = arg ? (arg.type === "star" ? "rows" : litText(arg)) : "rows";
+    const on = !arg || isStar(arg) ? "rows" : (e.args.distinct ? "distinct " : "") + litText(arg);
     const map = { SUM:"the sum of", AVG:"the average of", MIN:"the minimum of", MAX:"the maximum of", COUNT:"the count of" };
     return (map[n] || (n.toLowerCase() + " of")) + " " + on;
   }
   function condText(e) {
     if (!e) return "";
+    const text = condBody(e);
+    // keep the query's own brackets: "(a or b) and c" is not "a or b and c"
+    return e.parentheses && (e.type === "binary_expr" || e.type === "unary_expr") ? `(${text})` : text;
+  }
+  function condBody(e) {
     if (e.type === "binary_expr") {
       const op = (e.operator || "").toUpperCase();
       if (op === "AND" || op === "OR") return condText(e.left) + " " + op.toLowerCase() + " " + condText(e.right);
-      if (op === "BETWEEN") return `${litText(e.left)} is between ${litText(e.right.value ? e.right.value[0] : e.right)} and ${litText(e.right.value ? e.right.value[1] : e.right)}`;
+      if (op === "BETWEEN" || op === "NOT BETWEEN") return `${litText(e.left)} is ${op.toLowerCase()} ${litText(e.right.value ? e.right.value[0] : e.right)} and ${litText(e.right.value ? e.right.value[1] : e.right)}`;
       const word = OP_WORDS[op] || op.toLowerCase();
       return `${litText(e.left)} ${word} ${litText(e.right)}`;
     }
@@ -499,53 +518,61 @@
   }
   function columnPhrase(c) {
     let base = litText(c.expr);
-    if (c.as) base += ` (as \`${c.as}\`)`;
+    if (c.as) base += ` (as \`${nameText(c.as)}\`)`;
     return base;
   }
   function fromPhrase(from) {
     if (!from || !from.length) return "";
     const parts = [];
     from.forEach((t, i) => {
-      const name = t.expr ? "a subquery" : `\`${t.table}\`` + (t.as ? ` (${t.as})` : "");
+      const name = (t.expr ? "a subquery" : `\`${t.table}\``) + (t.as ? ` (${nameText(t.as)})` : "");
       if (i === 0) parts.push(`from ${name}`);
       else {
         const jt = (t.join || "JOIN").replace(/ ?JOIN/i, "").trim().toLowerCase();
         const kind = jt ? `${jt}-joined` : "joined";
-        parts.push(`${kind} with ${name}` + (t.on ? ` where ${condText(t.on)}` : ""));
+        parts.push(`${kind} with ${name}` + (t.on ? ` where ${condText(t.on)}` : t.using ? ` matching on ${t.using.map(nameText).join(", ")}` : ""));
       }
     });
     return parts.join(", ");
   }
   function explainSelect(a) {
-    const cols = a.columns === "*" || (a.columns && a.columns[0] && a.columns[0].expr && a.columns[0].expr.type === "star")
-      ? "all columns"
-      : a.columns.map(columnPhrase).join(", ");
+    const cols = a.columns === "*" ? "all columns" : a.columns.map(columnPhrase).join(", ");
+    const distinct = !!(a.distinct && a.distinct.type);
     const steps = [];
-    let summary = `Returns ${cols}`;
+    let summary = `Returns ${distinct ? "distinct values of " : ""}${cols}`;
     if (a.from) summary += " " + fromPhrase(a.from);
     summary += ".";
 
     steps.push(`**Selects:** ${cols}`);
-    if (a.from) steps.push(`**From:** ${fromPhrase(a.from)}`);
+    if (a.from) steps.push(`**From:** ${fromPhrase(a.from).replace(/^from /, "")}`);
     if (a.where) steps.push(`**Filters (WHERE):** keeps rows where ${condText(a.where)}`);
     if (a.groupby && a.groupby.columns) steps.push(`**Groups by:** ${a.groupby.columns.map(litText).join(", ")}`);
     if (a.having) steps.push(`**Group filter (HAVING):** ${condText(a.having)}`);
     if (a.orderby) steps.push(`**Sorted by:** ${a.orderby.map(o => litText(o.expr) + " " + (o.type === "DESC" ? "descending" : "ascending")).join(", ")}`);
-    if (a.limit && a.limit.value && a.limit.value.length) steps.push(`**Limit:** first ${a.limit.value.map(v=>v.value).join(", ")} row(s)`);
-    if (a.distinct) steps.unshift("**Distinct:** duplicate rows removed");
+    if (a.limit && a.limit.value && a.limit.value.length) {
+      const [first, second] = a.limit.value.map(litText);
+      const onlyOffset = a.limit.seperator === "offset" && second === undefined; // the parser's own spelling
+      if (onlyOffset) steps.push(`**Offset:** skips the first ${first} row(s)`);
+      else steps.push(`**Limit:** at most ${first} row(s)` + (second !== undefined ? `, after skipping ${second}` : ""));
+    }
+    if (distinct) steps.unshift("**Distinct:** duplicate rows removed");
 
-    return `**Summary.** ${summary}\n\n` + steps.map(s => "- " + s).join("\n");
+    if (a.with) steps.unshift(`**First builds (WITH):** ${a.with.map(w => "`" + nameText(w.name) + "`").join(", ")}`);
+
+    const text = `**Summary.** ${summary}\n\n` + steps.map(s => "- " + s).join("\n");
+    return a._next ? `${text}\n\n**Combined with (${a.set_op.toUpperCase()}):**\n\n${explainSelect(a._next)}` : text;
   }
   function explainStatement(a) {
     switch (a.type) {
       case "select": return explainSelect(a);
       case "insert": {
         const tbl = a.table && a.table[0] ? a.table[0].table : "a table";
-        return `**Summary.** Inserts new row(s) into \`${tbl}\`.\n\n- **Columns:** ${(a.columns||[]).join(", ") || "(all)"}\n- **Values:** ${(a.values ? a.values.length : 0)} row(s)`;
+        return `**Summary.** Inserts new row(s) into \`${tbl}\`.\n\n- **Columns:** ${(a.columns||[]).map(nameText).join(", ") || "(all)"}\n- **Values:** ` +
+          (a.values && a.values.type === "select" ? "the rows returned by a SELECT" : `${((a.values && a.values.values) || []).length} row(s)`);
       }
       case "update": {
         const tbl = a.table && a.table[0] ? a.table[0].table : "a table";
-        const sets = (a.set||[]).map(s => `${s.column} = ${litText(s.value)}`).join(", ");
+        const sets = (a.set||[]).map(s => `${nameText(s.column)} = ${litText(s.value)}`).join(", ");
         return `**Summary.** Updates rows in \`${tbl}\`.\n\n- **Sets:** ${sets}` + (a.where ? `\n- **Where:** ${condText(a.where)}` : "\n- **Where:** (all rows — no filter!)");
       }
       case "delete": {
@@ -640,7 +667,7 @@
         setStatus($("nl2sqlStatus"),
           "The offline pattern engine didn't recognize that phrasing. Try patterns like " +
           "<code>count of orders</code>, <code>average total of orders by status</code>, " +
-          "<code>top 5 customers by spend</code>, <code>list customers where country = US</code> — " +
+          "<code>top 5 orders by total</code>, <code>list customers where country = US</code> — " +
           "or switch Engine to <b>LLM</b> for free-form questions.", "err");
         return;
       }
@@ -792,13 +819,18 @@
       btn.disabled = false; btn.textContent = label;
     }
   });
+  function cellText(v, field) {
+    if (v === null || v === undefined) return "NULL";
+    if (v instanceof Date) return field && field.dataTypeID === 1082 ? v.toISOString().slice(0, 10) : v.toISOString();
+    return typeof v === "object" ? JSON.stringify(v) : String(v);
+  }
   function renderRows(res) {
     const cols = res.fields ? res.fields.map((f) => f.name) : Object.keys(res.rows[0]);
     const head = cols.map((c) => `<th>${esc(c)}</th>`).join("");
     const rows = res.rows.slice(0, 500).map((row) =>
       "<tr>" + cols.map((c) => {
         const v = row[c];
-        return `<td>${esc(v === null || v === undefined ? "NULL" : String(v))}</td>`;
+        return `<td>${esc(cellText(v, res.fields && res.fields.find((f) => f.name === c)))}</td>`;
       }).join("") + "</tr>").join("");
     const note = res.rows.length > 500 ? `<div class="hint">Showing first 500 of ${res.rows.length} rows.</div>` : "";
     return `<div class="table-scroll" style="margin-top:12px;"><table class="result"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>${note}`;
