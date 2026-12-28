@@ -1,5 +1,10 @@
 # SQL Both Ways
 
+![JavaScript](https://img.shields.io/badge/javascript-in%20the%20browser-F7DF1E)
+![HTML](https://img.shields.io/badge/html-single%20page-E34F26)
+![PostgreSQL](https://img.shields.io/badge/postgres-PGlite-4169E1)
+![SQL parser](https://img.shields.io/badge/sql%20parser-node--sql--parser-336791)
+
 Turn plain English into SQL, and SQL into plain English, in the browser. Run the queries on a real PostgreSQL database that also lives in the page, so there is no server and nothing to install.
 
 ![A question turned into SQL and run on sample data](docs/screenshot.png)
